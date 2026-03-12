@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quest Tracker 🗺️</title>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background: linear-gradient(135deg, #FFF9E6 0%, #FFF0F5 50%, #EEF4FF 100%);
+      font-family: 'Nunito', 'Segoe UI', sans-serif;
+      padding: 20px 20px 60px;
+    }
+
+    @keyframes fall {
+      0%   { transform: translateY(0) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(110vh) rotate(720deg); opacity: 0; }
+    }
+    @keyframes pop {
+      0%   { transform: scale(0.5); opacity: 0; }
+      70%  { transform: scale(1.1); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    @keyframes wobble {
+      0%,100% { transform: rotate(-2deg); }
+      50%     { transform: rotate(2deg); }
+    }
+    @keyframes slideDown {
+      from { transform: translateX(-50%) translateY(-50px); opacity: 0; }
+      to   { transform: translateX(-50%) translateY(0);    opacity: 1; }
+    }
+    @keyframes pulse {
+      0%,100% { transform: scale(1); }
+      50%     { transform: scale(1.03); }
+    }
+    @keyframes barGrow {
+      from { width: 0; }
+    }
+
+    #app { max-width: 680px; margin: 0 auto; }
+
+    /* ── Header ── */
+    .header { text-align: center; margin-bottom: 32px; }
+    .header h1 {
+      font-family: 'Fredoka One', cursive;
+      font-size: clamp(36px, 7vw, 56px);
+      color: #222;
+      text-shadow: 3px 3px 0 #FFD93D;
+      letter-spacing: 1px;
+    }
+    .header p { color: #666; font-weight: 700; margin-top: 6px; font-size: 16px; }
+
+    /* ── Level Card ── */
+    .level-card {
+      background: #222;
+      border-radius: 24px;
+      padding: 24px;
+      margin-bottom: 24px;
+      border: 3px solid #222;
+      box-shadow: 5px 5px 0 #FFD93D;
+      animation: pulse 3s ease-in-out infinite;
+    }
+    .level-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .level-title { font-family: 'Fredoka One', cursive; font-size: 28px; color: #FFD93D; }
+    .level-sub   { color: #aaa; font-size: 13px; font-weight: 700; }
+    .xp-label    { color: #FFD93D; font-weight: 900; font-size: 22px; }
+    .xp-next     { color: #777; font-size: 12px; text-align: right; }
+    .xp-track    { background: #333; border-radius: 50px; height: 16px; overflow: hidden; }
+    .xp-fill     {
+      height: 100%; border-radius: 50px;
+      background: linear-gradient(90deg, #FFD93D, #FF9A3C);
+      transition: width 0.8s cubic-bezier(0.34,1.56,0.64,1);
+    }
+
+    /* ── Goal Cards ── */
+    .goals-list { display: flex; flex-direction: column; gap: 16px; margin-bottom: 20px; }
+    .goal-card {
+      background: #fff;
+      border-radius: 20px;
+      padding: 20px;
+      border: 3px solid #222;
+      box-shadow: 4px 6px 0 #222;
+      transition: transform .2s, box-shadow .2s;
+    }
+    .goal-card:hover { transform: translateY(-4px); box-shadow: 6px 10px 0 #222; }
+    .goal-inner { display: flex; align-items: flex-start; gap: 14px; }
+    .goal-icon {
+      width: 52px; height: 52px; border-radius: 16px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 26px; flex-shrink: 0;
+    }
+    .goal-body   { flex: 1; }
+    .goal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .goal-title  { font-weight: 900; font-size: 17px; color: #222; }
+    .goal-counts { font-size: 12px; color: #888; font-weight: 700; }
+    .delete-btn  { background: none; border: none; cursor: pointer; font-size: 18px; opacity: .3; padding: 4px; }
+    .delete-btn:hover { opacity: .7; }
+
+    /* Progress bar */
+    .prog-wrap {
+      background: #f0f0f0; border-radius: 50px; height: 20px;
+      overflow: hidden; border: 2px solid #222;
+      box-shadow: inset 2px 2px 0 rgba(0,0,0,.1);
+    }
+    .prog-fill {
+      height: 100%; border-radius: 50px;
+      display: flex; align-items: center; justify-content: flex-end; padding-right: 6px;
+      transition: width .6s cubic-bezier(0.34,1.56,0.64,1);
+      position: relative;
+    }
+    .prog-label { font-size: 10px; font-weight: 900; color: #fff; font-family: 'Fredoka One', cursive; }
+
+    /* +/- buttons */
+    .adjust-row { display: flex; gap: 8px; margin-top: 12px; }
+    .adjust-btn {
+      flex: 1; padding: 7px 0; border-radius: 12px; border: 2px solid #222;
+      font-weight: 900; font-size: 13px; cursor: pointer;
+      font-family: 'Nunito', sans-serif; transition: transform .1s;
+    }
+    .adjust-btn:hover  { transform: scale(1.07); }
+    .adjust-btn:active { transform: scale(0.95); }
+
+    /* ── Add Quest Button ── */
+    .add-btn {
+      width: 100%; padding: 16px; border-radius: 20px;
+      border: 3px dashed #ccc; background: transparent; color: #aaa;
+      font-size: 17px; font-weight: 900; cursor: pointer;
+      font-family: 'Fredoka One', cursive; letter-spacing: .5px;
+      margin-bottom: 24px; transition: transform .1s, border-color .2s, color .2s;
+    }
+    .add-btn:hover { border-color: #aaa; color: #666; transform: scale(1.01); }
+
+    /* ── Add Form ── */
+    .add-form {
+      background: #fff; border-radius: 20px; padding: 24px;
+      border: 3px solid #222; box-shadow: 4px 6px 0 #222;
+      margin-bottom: 24px; animation: pop .4s ease forwards;
+    }
+    .add-form h3 { font-family: 'Fredoka One', cursive; margin-bottom: 16px; color: #222; }
+    .form-input {
+      width: 100%; padding: 12px 16px; border-radius: 14px;
+      border: 2px solid #ddd; font-size: 15px; font-family: 'Nunito', sans-serif;
+      font-weight: 700; outline: none; margin-bottom: 12px;
+    }
+    .form-input:focus { border-color: #aaa; }
+    .form-label { font-size: 12px; font-weight: 800; color: #666; display: block; margin-bottom: 4px; }
+    .emoji-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .emoji-btn {
+      width: 36px; height: 36px; border-radius: 10px;
+      border: 2px solid #eee; background: #f9f9f9;
+      cursor: pointer; font-size: 18px; transition: transform .1s;
+    }
+    .emoji-btn.active { border-color: #222; background: #FFD93D; }
+    .color-row { display: flex; gap: 6px; }
+    .color-dot {
+      width: 30px; height: 30px; border-radius: 50%;
+      border: 3px solid transparent; cursor: pointer; transition: transform .15s;
+    }
+    .color-dot.active { border-color: #222; transform: scale(1.2); }
+    .target-input {
+      width: 100%; padding: 8px 12px; border-radius: 12px;
+      border: 2px solid #ddd; font-size: 15px; font-weight: 800;
+      font-family: 'Nunito', sans-serif; outline: none;
+    }
+    .form-row { display: flex; gap: 12px; margin-bottom: 16px; }
+    .form-col  { flex: 1; }
+    .form-col-sm { width: 120px; }
+    .form-actions { display: flex; gap: 10px; }
+    .btn-cancel {
+      flex: 1; padding: 12px; border-radius: 14px;
+      border: 2px solid #ddd; background: #f5f5f5;
+      font-weight: 900; cursor: pointer; font-family: 'Nunito', sans-serif;
+      transition: transform .1s;
+    }
+    .btn-cancel:hover { transform: scale(1.03); }
+    .btn-submit {
+      flex: 2; padding: 12px; border-radius: 14px;
+      border: 2px solid #222; background: #222; color: #FFD93D;
+      font-weight: 900; font-size: 16px; cursor: pointer;
+      font-family: 'Fredoka One', cursive; letter-spacing: .5px;
+      transition: transform .1s;
+    }
+    .btn-submit:hover { transform: scale(1.03); }
+
+    /* ── Achievements ── */
+    .achievements {
+      background: #fff; border-radius: 20px; padding: 20px;
+      border: 3px solid #222; box-shadow: 4px 6px 0 #222;
+    }
+    .achievements h3 { font-family: 'Fredoka One', cursive; margin-bottom: 16px; color: #222; font-size: 20px; }
+    .ach-list { display: flex; flex-direction: column; gap: 10px; }
+    .ach-item {
+      display: flex; align-items: center; gap: 14px;
+      padding: 12px 16px; border-radius: 14px;
+      transition: all .3s;
+    }
+    .ach-item.locked  { background: #f9f9f9; border: 2px solid #eee; opacity: .55; }
+    .ach-item.unlocked { background: #FFFBE6; border: 2px solid #FFD93D; opacity: 1; }
+    .ach-icon  { font-size: 28px; }
+    .ach-label { font-weight: 900; color: #222; font-size: 15px; }
+    .ach-desc  { font-size: 12px; color: #888; }
+    .ach-badge {
+      margin-left: auto; background: #FFD93D; border-radius: 50px;
+      padding: 4px 12px; font-size: 11px; font-weight: 900; white-space: nowrap;
+    }
+
+    /* ── Toast ── */
+    #toast {
+      position: fixed; top: 20px; left: 50%;
+      transform: translateX(-50%);
+      background: #222; color: #fff;
+      padding: 12px 24px; border-radius: 50px;
+      font-weight: 800; font-size: 15px; z-index: 9999;
+      box-shadow: 4px 4px 0 #FFD93D;
+      font-family: 'Fredoka One', cursive;
+      animation: slideDown .4s ease;
+      display: none;
+    }
+
+    /* ── Confetti ── */
+    .confetti-piece {
+      position: fixed; top: -20px;
+      width: 10px; height: 10px; border-radius: 2px;
+      animation: fall 1.5s ease-in forwards;
+      z-index: 9999; pointer-events: none;
+    }
+
+    /* ── Decorative bg ── */
+    .bg-deco {
+      position: fixed; pointer-events: none; opacity: .07;
+      animation: wobble 3s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body>
+
+<!-- Background decorations -->
+<div class="bg-deco" style="font-size:36px;top:10%;left:2%">⭐</div>
+<div class="bg-deco" style="font-size:44px;top:25%;right:4%;animation-duration:2.5s">💫</div>
+<div class="bg-deco" style="font-size:52px;top:40%;left:5%;animation-duration:3.5s">✨</div>
+<div class="bg-deco" style="font-size:60px;top:55%;right:2%;animation-duration:4s">🌈</div>
+<div class="bg-deco" style="font-size:68px;top:70%;left:8%;animation-duration:2s">⭐</div>
+
+<div id="toast"></div>
+<div id="confetti-container"></div>
+
+<div id="app">
+  <!-- Header -->
+  <div class="header">
+    <h1>Quest Tracker 🗺️</h1>
+    <p>Level up your life, one goal at a time!</p>
+  </div>
+
+  <!-- Level card -->
+  <div class="level-card">
+    <div class="level-top">
+      <div>
+        <div class="level-title" id="level-title">⚡ Level 1</div>
+        <div class="level-sub"  id="level-sub">0 quests completed</div>
+      </div>
+      <div>
+        <div class="xp-label" id="xp-label">0 XP</div>
+        <div class="xp-next"  id="xp-next">100 to next level</div>
+      </div>
+    </div>
+    <div class="xp-track"><div class="xp-fill" id="xp-fill" style="width:0%"></div></div>
+  </div>
+
+  <!-- Goals list -->
+  <div class="goals-list" id="goals-list"></div>
+
+  <!-- Add button -->
+  <button class="add-btn" id="show-add-btn" onclick="showAddForm()">+ Add New Quest</button>
+
+  <!-- Add form (hidden initially) -->
+  <div class="add-form" id="add-form" style="display:none">
+    <h3>New Quest ✨</h3>
+    <input class="form-input" id="new-title" placeholder="What's your goal?" />
+
+    <label class="form-label">EMOJI</label>
+    <div class="emoji-row" id="emoji-row" style="margin-bottom:12px"></div>
+
+    <div class="form-row">
+      <div class="form-col">
+        <label class="form-label">COLOR</label>
+        <div class="color-row" id="color-row"></div>
+      </div>
+      <div class="form-col-sm">
+        <label class="form-label">TARGET</label>
+        <input class="target-input" id="new-target" type="number" min="1" value="10" />
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <button class="btn-cancel" onclick="hideAddForm()">Cancel</button>
+      <button class="btn-submit" onclick="addGoal()">Add Quest! 🚀</button>
+    </div>
+  </div>
+
+  <!-- Achievements -->
+  <div class="achievements">
+    <h3>🏅 Achievements</h3>
+    <div class="ach-list" id="ach-list"></div>
+  </div>
+</div>
+
+<script>
+  // ── Data ──────────────────────────────────────────────────────────────────
+  const COLORS = ["#FF6B6B","#FFD93D","#6BCB77","#4D96FF","#C77DFF","#FF9A3C"];
+  const EMOJIS = ["🎯","💪","📚","🏃","🎨","🧘","💻","🎵","🌱","⚡"];
+  const ACHIEVEMENTS = [
+    { id:1, icon:"🌟", label:"First Step",  desc:"Add your first goal",       condition: g => g.length >= 1 },
+    { id:2, icon:"🔥", label:"On Fire",     desc:"Reach 50% on any goal",     condition: g => g.some(x => x.progress >= 50) },
+    { id:3, icon:"🏆", label:"Champion",    desc:"Complete a goal!",           condition: g => g.some(x => x.progress >= 100) },
+    { id:4, icon:"🧠", label:"Goal Getter", desc:"Add 3 or more goals",        condition: g => g.length >= 3 },
+    { id:5, icon:"💎", label:"Diamond",     desc:"Complete 3 goals",           condition: g => g.filter(x => x.progress >= 100).length >= 3 },
+  ];
+  const CONFETTI_COLORS = ["#FF6B6B","#FFD93D","#6BCB77","#4D96FF","#C77DFF"];
+
+  let goals = [
+    { id:1, title:"Read 12 Books",  emoji:"📚", progress:42, color:"#4D96FF", target:12,  current:5  },
+    { id:2, title:"Run 100 Miles",  emoji:"🏃", progress:27, color:"#6BCB77", target:100, current:27 },
+    { id:3, title:"Learn Guitar",   emoji:"🎵", progress:75, color:"#C77DFF", target:100, current:75 },
+  ];
+  let selectedEmoji = "🎯";
+  let selectedColor = COLORS[0];
+  let unlockedIds   = [];
+
+  // ── Render ────────────────────────────────────────────────────────────────
+  function render() {
+    renderLevel();
+    renderGoals();
+    renderAchievements();
+    checkNewAchievements();
+  }
+
+  function renderLevel() {
+    const totalXP  = goals.reduce((s, g) => s + Math.round(g.progress), 0);
+    const level    = Math.floor(totalXP / 100) + 1;
+    const levelXP  = totalXP % 100;
+    const completed = goals.filter(g => g.progress >= 100).length;
+
+    document.getElementById('level-title').textContent = `⚡ Level ${level}`;
+    document.getElementById('level-sub').textContent   = `${completed} quest${completed !== 1 ? 's' : ''} completed`;
+    document.getElementById('xp-label').textContent    = `${totalXP} XP`;
+    document.getElementById('xp-next').textContent     = `${100 - levelXP} to next level`;
+    document.getElementById('xp-fill').style.width     = `${levelXP}%`;
+  }
+
+  function renderGoals() {
+    const list = document.getElementById('goals-list');
+    list.innerHTML = '';
+    goals.forEach(g => {
+      const pct = Math.min(Math.round(g.progress), 100);
+      const card = document.createElement('div');
+      card.className = 'goal-card';
+      card.innerHTML = `
+        <div class="goal-inner">
+          <div class="goal-icon" style="background:${g.color}22;border:2px solid ${g.color}">${g.emoji}</div>
+          <div class="goal-body">
+            <div class="goal-header">
+              <div>
+                <div class="goal-title">${g.title}${pct >= 100 ? ' ✅' : ''}</div>
+                <div class="goal-counts">${g.current} / ${g.target} units</div>
+              </div>
+              <button class="delete-btn" onclick="deleteGoal(${g.id})">🗑️</button>
+            </div>
+            <div class="prog-wrap">
+              <div class="prog-fill" style="width:${pct}%;background:linear-gradient(90deg,${g.color},${g.color}dd)">
+                ${pct > 15 ? `<span class="prog-label">${pct}%</span>` : ''}
+                ${pct >= 100 ? '<span style="position:absolute;right:-2px;font-size:14px">✨</span>' : ''}
+              </div>
+            </div>
+            <div class="adjust-row">
+              ${[-5,-1,1,5].map(d => `
+                <button class="adjust-btn"
+                  style="background:${d > 0 ? g.color : '#f5f5f5'};color:${d > 0 ? '#fff' : '#555'}"
+                  onclick="adjustGoal(${g.id},${d})">
+                  ${d > 0 ? '+' : ''}${d}
+                </button>`).join('')}
+            </div>
+          </div>
+        </div>`;
+      list.appendChild(card);
+    });
+  }
+
+  function renderAchievements() {
+    const list = document.getElementById('ach-list');
+    list.innerHTML = '';
+    ACHIEVEMENTS.forEach(a => {
+      const ok = a.condition(goals);
+      const item = document.createElement('div');
+      item.className = `ach-item ${ok ? 'unlocked' : 'locked'}`;
+      item.innerHTML = `
+        <div class="ach-icon" style="filter:${ok ? 'none' : 'grayscale(1)'}">${ok ? a.icon : '🔒'}</div>
+        <div>
+          <div class="ach-label">${a.label}</div>
+          <div class="ach-desc">${a.desc}</div>
+        </div>
+        ${ok ? '<div class="ach-badge">UNLOCKED!</div>' : ''}`;
+      list.appendChild(item);
+    });
+  }
+
+  function checkNewAchievements() {
+    const nowUnlocked = ACHIEVEMENTS.filter(a => a.condition(goals));
+    const newOnes = nowUnlocked.filter(a => !unlockedIds.includes(a.id));
+    if (newOnes.length > 0) {
+      showToast(`${newOnes[0].icon} Achievement Unlocked: ${newOnes[0].label}!`);
+      triggerConfetti();
+    }
+    unlockedIds = nowUnlocked.map(a => a.id);
+  }
+
+  // ── Actions ───────────────────────────────────────────────────────────────
+  function adjustGoal(id, delta) {
+    goals = goals.map(g => {
+      if (g.id !== id) return g;
+      const newCurrent  = Math.max(0, Math.min(g.target, g.current + delta));
+      const newProgress = Math.round((newCurrent / g.target) * 100);
+      if (newProgress >= 100 && g.progress < 100) triggerConfetti();
+      return { ...g, current: newCurrent, progress: newProgress };
+    });
+    render();
+  }
+
+  function deleteGoal(id) {
+    goals = goals.filter(g => g.id !== id);
+    render();
+  }
+
+  function addGoal() {
+    const title  = document.getElementById('new-title').value.trim();
+    const target = parseInt(document.getElementById('new-target').value) || 10;
+    if (!title) return;
+    goals.push({
+      id: Date.now(), title, emoji: selectedEmoji,
+      color: selectedColor, target, current: 0, progress: 0,
+    });
+    document.getElementById('new-title').value = '';
+    document.getElementById('new-target').value = '10';
+    selectedEmoji = '🎯'; selectedColor = COLORS[0];
+    renderEmojiRow(); renderColorRow();
+    hideAddForm();
+    render();
+  }
+
+  // ── Add Form ──────────────────────────────────────────────────────────────
+  function showAddForm() {
+    document.getElementById('show-add-btn').style.display = 'none';
+    const form = document.getElementById('add-form');
+    form.style.display = 'block';
+    renderEmojiRow();
+    renderColorRow();
+  }
+  function hideAddForm() {
+    document.getElementById('show-add-btn').style.display = 'block';
+    document.getElementById('add-form').style.display = 'none';
+  }
+
+  function renderEmojiRow() {
+    const row = document.getElementById('emoji-row');
+    row.innerHTML = '';
+    EMOJIS.forEach(e => {
+      const btn = document.createElement('button');
+      btn.className = `emoji-btn ${e === selectedEmoji ? 'active' : ''}`;
+      btn.textContent = e;
+      btn.onclick = () => { selectedEmoji = e; renderEmojiRow(); };
+      row.appendChild(btn);
+    });
+  }
+
+  function renderColorRow() {
+    const row = document.getElementById('color-row');
+    row.innerHTML = '';
+    COLORS.forEach(c => {
+      const dot = document.createElement('div');
+      dot.className = `color-dot ${c === selectedColor ? 'active' : ''}`;
+      dot.style.background = c;
+      dot.onclick = () => { selectedColor = c; renderColorRow(); };
+      row.appendChild(dot);
+    });
+  }
+
+  // ── Toast ─────────────────────────────────────────────────────────────────
+  let toastTimer;
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.style.display = 'block';
+    t.style.animation = 'none';
+    void t.offsetWidth;
+    t.style.animation = 'slideDown .4s ease';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.style.display = 'none'; }, 3000);
+  }
+
+  // ── Confetti ──────────────────────────────────────────────────────────────
+  function triggerConfetti() {
+    const container = document.getElementById('confetti-container');
+    for (let i = 0; i < 30; i++) {
+      const el = document.createElement('div');
+      el.className = 'confetti-piece';
+      el.style.left  = Math.random() * 100 + '%';
+      el.style.background = CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)];
+      el.style.animationDelay    = Math.random() * 0.5 + 's';
+      el.style.animationDuration = '1.5s';
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 2500);
+    }
+  }
+
+  // ── Init ──────────────────────────────────────────────────────────────────
+  unlockedIds = ACHIEVEMENTS.filter(a => a.condition(goals)).map(a => a.id);
+  render();
+</script>
+</body>
+</html>
